@@ -48,7 +48,7 @@ jobs:
         working-directory: streamer_android_fixed
         run: gradle assembleRelease
         env:
-          ANDROID_KEYSTORE_FILE: app/release-keystore.jks
+          ANDROID_KEYSTORE_FILE: release-keystore.jks
           ANDROID_KEYSTORE_PASSWORD: TempBuildKey2026!
           ANDROID_KEY_ALIAS: streamer
           ANDROID_KEY_PASSWORD: TempBuildKey2026!
