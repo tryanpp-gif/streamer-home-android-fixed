@@ -4,7 +4,8 @@ name: Build Streamer Home APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
@@ -26,35 +27,19 @@ jobs:
       - name: Extract Android project
         run: unzip -o streamer_home_android_fixed_project.zip
 
-      - name: Update Android target SDK
-        run: |
-          sed -i 's/targetSdk 32/targetSdk 35/' streamer_android_fixed/app/build.gradle
-          grep targetSdk streamer_android_fixed/app/build.gradle
-
-      - name: Create signing key
-        working-directory: streamer_android_fixed/app
-        run: |
-          keytool -genkeypair -v \
-            -keystore release-keystore.jks \
-            -storepass "$PASS" \
-            -keypass "$PASS" \
-            -alias streamer \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Streamer Home Replica, OU=Android, O=Personal, L=NA, S=NA, C=IN"
-        env:
-          PASS: TempBuildKey2026!
-
-      - name: Build release APK
+      - name: Build clean-install debug APK
         working-directory: streamer_android_fixed
-        run: gradle assembleRelease
-        env:
-          ANDROID_KEYSTORE_FILE: release-keystore.jks
-          ANDROID_KEYSTORE_PASSWORD: TempBuildKey2026!
-          ANDROID_KEY_ALIAS: streamer
-          ANDROID_KEY_PASSWORD: TempBuildKey2026!
+        run: gradle --no-daemon clean assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK="streamer_android_fixed/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: streamer-home-release-apk
-          path: streamer_android_fixed/app/build/outputs/apk/release/app-release.apk
+          name: streamer-home-debug-install-test
+          path: streamer_android_fixed/app/build/outputs/apk/debug/app-debug.apk
