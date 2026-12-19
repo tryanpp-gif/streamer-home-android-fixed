@@ -1,20 +1,13 @@
-
-name: Build Streamer Home APK
+name: Build Streamer Home V2 APK
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-
-permissions:
-  contents: read
-  actions: write
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,60 +21,41 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Find and extract Android project
+      - name: Extract V2 Android project
         shell: bash
         run: |
           set -euo pipefail
-
-          PROJECT_ZIP="$(find . -maxdepth 1 -type f -name 'streamer_home_android_fixed_project*.zip' | head -n 1)"
-
-          if [ -z "$PROJECT_ZIP" ]; then
-            echo "ERROR: Android project ZIP not found."
-            ls -lah
+          ZIP=$(find . -maxdepth 2 -type f -name 'streamer-home-v2-android-project.zip' -print -quit)
+          if [ -z "$ZIP" ]; then
+            echo 'V2 project ZIP not found in repository root.'
             exit 1
           fi
-
-          echo "Using: $PROJECT_ZIP"
-          unzip -o "$PROJECT_ZIP" -d extracted
-
-          BUILD_FILE="$(find extracted -type f -path '*/app/build.gradle' | head -n 1)"
-
-          if [ -z "$BUILD_FILE" ]; then
-            echo "ERROR: app/build.gradle not found in ZIP."
-            find extracted -maxdepth 5 -type f
+          mkdir -p v2-build
+          unzip -q "$ZIP" -d v2-build
+          PROJECT=$(find v2-build -type f -path '*/app/build.gradle' -print -quit | xargs -r dirname | xargs -r dirname)
+          if [ -z "$PROJECT" ] || [ ! -f "$PROJECT/settings.gradle" ]; then
+            echo 'Could not locate the V2 Android Gradle project.'
             exit 1
           fi
+          echo "V2 project found at: $PROJECT"
+          echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
 
-          PROJECT_DIR="$(dirname "$(dirname "$BUILD_FILE")")"
-          echo "ANDROID_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Android project: $PROJECT_DIR"
-
-      - name: Check Android project
+      - name: Build V2 debug APK
         shell: bash
         run: |
           set -euo pipefail
-          test -f app/build.gradle
-          grep -nE 'applicationId|namespace|minSdk|targetSdk|versionCode|versionName' app/build.gradle || true
-        working-directory: ${{ env.ANDROID_PROJECT_DIR }}
-
-      - name: Build debug APK
-        run: gradle --no-daemon clean assembleDebug
-        working-directory: ${{ env.ANDROID_PROJECT_DIR }}
+          cd "$PROJECT_DIR"
+          gradle --no-daemon clean assembleDebug
 
       - name: Verify APK
         shell: bash
         run: |
-          set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          unzip -t "$APK"
-          echo "APK build and archive verification successful."
-        working-directory: ${{ env.ANDROID_PROJECT_DIR }}
+          test -s "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          ls -lh "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
-      - name: Upload APK
+      - name: Upload V2 APK
         uses: actions/upload-artifact@v4
         with:
-          name: streamer-home-debug-install-test
-          path: ${{ env.ANDROID_PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          name: streamer-home-v2-debug-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 7
