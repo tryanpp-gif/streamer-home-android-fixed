@@ -1,3 +1,4 @@
+
 name: Build Streamer Home APK
 
 on:
@@ -25,6 +26,11 @@ jobs:
       - name: Extract Android project
         run: unzip -o streamer_home_android_fixed_project.zip
 
+      - name: Update Android target SDK
+        run: |
+          sed -i 's/targetSdk 32/targetSdk 35/' streamer_android_fixed/app/build.gradle
+          grep targetSdk streamer_android_fixed/app/build.gradle
+
       - name: Create signing key
         working-directory: streamer_android_fixed/app
         run: |
@@ -42,7 +48,7 @@ jobs:
         working-directory: streamer_android_fixed
         run: gradle assembleRelease
         env:
-          ANDROID_KEYSTORE_FILE: release-keystore.jks
+          ANDROID_KEYSTORE_FILE: app/release-keystore.jks
           ANDROID_KEYSTORE_PASSWORD: TempBuildKey2026!
           ANDROID_KEY_ALIAS: streamer
           ANDROID_KEY_PASSWORD: TempBuildKey2026!
@@ -52,4 +58,3 @@ jobs:
         with:
           name: streamer-home-release-apk
           path: streamer_android_fixed/app/build/outputs/apk/release/app-release.apk
-          
