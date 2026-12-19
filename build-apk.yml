@@ -1,0 +1,56 @@
+
+name: Build Streamer Home APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Extract Android project
+        run: unzip -o streamer_home_android_fixed_project.zip
+
+      - name: Create signing key
+        working-directory: streamer_android_fixed
+        run: |
+          keytool -genkeypair -v \
+            -keystore release-keystore.jks \
+            -storepass "$PASS" \
+            -keypass "$PASS" \
+            -alias streamer \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Streamer Home Replica, OU=Android, O=Personal, L=NA, S=NA, C=IN"
+        env:
+          PASS: TempBuildKey2026!
+
+      - name: Build release APK
+        working-directory: streamer_android_fixed
+        run: gradle assembleRelease
+        env:
+          ANDROID_KEYSTORE_FILE: release-keystore.jks
+          ANDROID_KEYSTORE_PASSWORD: TempBuildKey2026!
+          ANDROID_KEY_ALIAS: streamer
+          ANDROID_KEY_PASSWORD: TempBuildKey2026!
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: streamer-home-release-apk
+          path: streamer_android_fixed/app/build/outputs/apk/release/app-release.apk
+          
